@@ -13,6 +13,8 @@ interface ItemBase {
   rarity: Rarity;
   /** Niveau d'amélioration de l'atelier (0..10). */
   level: number;
+  /** Secteur où l'objet a été trouvé (1..4) : les objets des secteurs avancés sont plus puissants. */
+  tier: number;
   affixes: AffixRoll[];
   /** Effet unique (légendaire ou prototype). */
   special?: string;
@@ -38,8 +40,11 @@ export function nextUid(prefix = 'it'): string {
   return `${prefix}-${uidCounter.toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
 
-export function makeWeaponItem(defId: string, rarity: Rarity = 'standard', uid = nextUid('w')): WeaponItem {
-  return { uid, kind: 'weapon', defId, rarity, level: 0, affixes: [], rerolls: 0 };
+export function makeWeaponItem(defId: string, rarity: Rarity = 'standard', uid = nextUid('w'), tier = 1): WeaponItem {
+  return { uid, kind: 'weapon', defId, rarity, level: 0, tier, affixes: [], rerolls: 0 };
 }
+
+/** Bonus de dégâts par tier d'objet. */
+export const TIER_DAMAGE_BONUS = 0.15;
 
 export const MAX_UPGRADE_LEVEL = 10;

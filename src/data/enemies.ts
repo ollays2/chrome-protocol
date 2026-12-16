@@ -1,5 +1,6 @@
 // Ennemis : statistiques de base (secteur 1). La mise à l'échelle par secteur est dans sectors.ts.
 import type { EnemyDef } from '../core/defs';
+import { BOSSES_BY_ID } from './bosses';
 
 export const ENEMIES: EnemyDef[] = [
   {
@@ -49,7 +50,7 @@ export const ENEMIES: EnemyDef[] = [
 export const ENEMIES_BY_ID: Record<string, EnemyDef> = Object.fromEntries(ENEMIES.map((e) => [e.id, e]));
 
 export function getEnemy(id: string): EnemyDef {
-  const e = ENEMIES_BY_ID[id];
+  const e = ENEMIES_BY_ID[id] ?? BOSSES_BY_ID[id];
   if (!e) throw new Error(`Ennemi inconnu : ${id}`);
   return e;
 }

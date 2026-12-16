@@ -49,6 +49,10 @@ export interface RunState {
   discovered: { enemies: string[]; weapons: string[]; implants: string[] };
   victory?: boolean;
   over?: boolean;
+  /** PV max gagnés par des événements. */
+  bonusMaxHp?: number;
+  /** Stock du marchand du nœud courant (persisté pour ne pas pouvoir relancer en quittant). */
+  shop?: unknown;
 }
 
 export const RUN_VERSION = 1;

@@ -28,6 +28,8 @@ export interface HitSpec {
   dirY?: number;
   cryoStacks?: number;
   isDot?: boolean;
+  /** Coup d'un allié (drone, tourelle) : bénéficie du bonus de dégâts alliés. */
+  ally?: boolean;
   /** Ne déclenche pas d'effets de « à l'impact » (évite les boucles). */
   noProc?: boolean;
 }

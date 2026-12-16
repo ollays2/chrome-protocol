@@ -66,7 +66,7 @@ export interface SkillDef {
   unlockCost: number;
 }
 
-export type EnemyAi = 'swarmDrone' | 'soldier' | 'sniper' | 'kamikaze' | 'nanobot' | 'hacker' | 'mech';
+export type EnemyAi = 'swarmDrone' | 'soldier' | 'sniper' | 'kamikaze' | 'nanobot' | 'hacker' | 'mech' | 'boss';
 export type EnemyCategory = 'robot' | 'organic' | 'mixed' | 'nano';
 
 export interface EnemyDef {

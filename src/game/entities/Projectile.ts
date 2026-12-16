@@ -54,6 +54,8 @@ export class Projectile extends Phaser.Physics.Arcade.Image {
   onExpire?: (p: Projectile) => void;
   /** Évite qu'un projectile renvoyé soit renvoyé à nouveau dans la même frame. */
   reflected = false;
+  /** Traverse les murs (effet Prototype « Déphasage »). */
+  phase = false;
 
   fire(c: ProjectileConfig): this {
     this.setTexture(c.texture);
@@ -78,6 +80,7 @@ export class Projectile extends Phaser.Physics.Arcade.Image {
     this.onExpire = c.onExpire;
     this.trail = c.trail ?? true;
     this.reflected = false;
+    this.phase = c.hit?.weapon?.special === 'phase';
     this.setScale(c.scale ?? 1);
     this.setBlendMode(Phaser.BlendModes.ADD);
     this.setDepth(c.team === 'enemy' ? 9 : 8);

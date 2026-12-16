@@ -4,7 +4,7 @@ import type { DamageType } from '../types';
 import { AFFIXES_BY_ID } from '../../data/affixes';
 import { RARITY_DEFS } from '../../data/rarities';
 import { UPGRADE_DAMAGE_PER_LEVEL } from '../combat/damage';
-import type { WeaponItem } from './items';
+import { TIER_DAMAGE_BONUS, type WeaponItem } from './items';
 
 export interface WeaponStats {
   defId: string;
@@ -38,7 +38,7 @@ export function computeWeaponStats(def: WeaponDef, item: WeaponItem): WeaponStat
   const s: WeaponStats = {
     defId: def.id,
     type: def.type,
-    damage: def.damage * rarity.damageMult * (1 + UPGRADE_DAMAGE_PER_LEVEL * item.level),
+    damage: def.damage * rarity.damageMult * (1 + UPGRADE_DAMAGE_PER_LEVEL * item.level) * (1 + TIER_DAMAGE_BONUS * ((item.tier ?? 1) - 1)),
     fireRate: def.fireRate,
     magazine: def.magazine,
     reloadTime: def.reloadTime,
@@ -79,7 +79,15 @@ export function computeWeaponStats(def: WeaponDef, item: WeaponItem): WeaponStat
       case 'execute': s.execute += roll.value; break;
     }
   }
-  if (s.multishot > 0) s.damage *= Math.pow(0.85, s.multishot);
+  // Effets uniques qui modifient les statistiques
+  switch (item.special) {
+    case 'sunfire': s.statusChance = 1; s.ricochet += 1; break;
+    case 'hailstorm': s.pellets += 4; s.pierce += 1; break;
+    case 'feedback': s.ricochet += 1; s.statusChance += 0.2; break;
+    case 'napalm': s.range *= 1.5; s.multishot += 1; break;
+    case 'plague': s.pierce += 2; s.statusChance = 1; break;
+  }
+  if (s.multishot > 0 && item.special !== 'napalm') s.damage *= Math.pow(0.85, s.multishot);
   if (s.magazine > 0) s.magazine = Math.round(s.magazine * (1 + magPct));
   s.reloadTime *= Math.max(0.2, 1 - reloadPct);
   s.projectileSpeed *= 1 + speedPct;

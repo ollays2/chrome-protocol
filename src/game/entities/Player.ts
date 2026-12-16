@@ -44,9 +44,13 @@ export class Player extends Phaser.Physics.Arcade.Image {
   forceCritNext = false;
   decoys: Decoy[] = [];
   weaponDrones: AllyDrone[] = [];
-  /** Multiplicateurs modifiés par les implants. */
-  skillCooldownMult = 1;
-  skillDurationMult = 1;
+  /** Multiplicateurs issus des statistiques (implants). */
+  get skillCooldownMult(): number {
+    return 1 - this.stats.skillCooldownPct;
+  }
+  get skillDurationMult(): number {
+    return 1 + this.stats.skillDurationPct;
+  }
   skillRadiusMult = 1;
   /** Résurrection disponible (utilitaire méta). */
   revives = 0;

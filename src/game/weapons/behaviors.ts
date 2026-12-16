@@ -120,6 +120,7 @@ const charge: Behavior = {
     g.lineBetween(ctx.x, ctx.y, ex, ey);
     world.stage.tweens.add({ targets: g, alpha: 0, duration: 260, onComplete: () => g.destroy() });
     world.fx.burst(ex, ey, PALETTE.cyan, 10);
+    if (s.special === 'overcharge' && ratio >= 0.98) world.explode(ex, ey, 110, 'player', wc.makeHit({ baseDamage: dmg * 0.6, type: 'emp', statusChance: 0.5 }), PALETTE.cyan);
     world.fx.shake(4 + ratio * 6, 140);
     if (hits.length > 0) world.fx.hitStop(30 + ratio * 40);
     world.sfx.play('shoot', { type: 'kinetic', pitch: 0.4, vol: 1.5 });
@@ -244,14 +245,15 @@ const chain: Behavior = {
     let fromY = ctx.y;
     let cur: Enemy | null = best;
     let mult = 1;
-    const jumps = (wc.def.chainTargets ?? 3) + s.multishot;
+    const storm = s.special === 'storm';
+    const jumps = (wc.def.chainTargets ?? 3) + s.multishot + (storm ? 3 : 0);
     for (let i = 0; i < jumps && cur; i++) {
       lightning(ctx, fromX, fromY, cur.x, cur.y, color);
       hit.add(cur);
       world.damageEnemy(cur, wc.makeHit({ multipliers: [mult], knockback: 40 }));
       fromX = cur.x;
       fromY = cur.y;
-      mult *= 1 - (wc.def.chainFalloff ?? 0.2);
+      if (!storm) mult *= 1 - (wc.def.chainFalloff ?? 0.2);
       cur = world.nearestHostile(fromX, fromY, 'player', 170, hit);
     }
   },
@@ -277,7 +279,19 @@ const grenade: Behavior = {
         aoe,
         color,
         hit: wc.makeHit(),
-        onExpire: (p) => world.explode(p.x, p.y, aoe, 'player', wc.makeHit(), color),
+        onExpire: (p) => {
+          world.explode(p.x, p.y, aoe, 'player', wc.makeHit(), color);
+          if (s.special === 'cluster') {
+            for (let k = 0; k < 3; k++) {
+              const sa = world.rng.range(0, Math.PI * 2);
+              world.spawnProjectile({
+                team: 'player', texture: 'grenade', kind: 'grenade', x: p.x, y: p.y, angle: sa, speed: 260, range: 400, fuse: 0.45, aoe: aoe * 0.6, color, scale: 0.7,
+                hit: wc.makeHit({ multipliers: [0.5] }),
+                onExpire: (q) => world.explode(q.x, q.y, aoe * 0.6, 'player', wc.makeHit({ multipliers: [0.5] }), color),
+              });
+            }
+          }
+        },
       });
     }
     world.sfx.play('shoot', { type: 'kinetic', pitch: 0.5 });
@@ -319,15 +333,17 @@ const drone: Behavior = {
   fire(ctx) {
     const { world, wc, player } = ctx;
     const s = wc.stats;
-    const max = (wc.def.droneMax ?? 3) + s.multishot;
+    const hive = s.special === 'hive';
+    const max = (wc.def.droneMax ?? 3) + s.multishot + (hive ? 2 : 0);
+    const duration = (wc.def.droneDuration ?? 10) + (hive ? 5 : 0);
     const mine = player.weaponDrones.filter((d) => d.alive);
     player.weaponDrones = mine;
     if (mine.length >= max) {
       mine.sort((a, b) => a.life - b.life);
-      mine[0].life = wc.def.droneDuration ?? 10;
+      mine[0].life = duration;
       world.fx.ring(mine[0].sprite.x, mine[0].sprite.y, 24, PALETTE.green, 200);
     } else {
-      const d = new AllyDrone(world, wc.def.droneDuration ?? 10, s.damage, s.type, wc.def.droneFireRate ?? 3, s.statusChance, wc.def.id, s, 40 + mine.length * 14);
+      const d = new AllyDrone(world, duration, s.damage, s.type, wc.def.droneFireRate ?? 3, s.statusChance, wc.def.id, s, 40 + mine.length * 14);
       player.weaponDrones.push(d);
       world.addUpdatable(d);
     }

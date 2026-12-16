@@ -6,6 +6,8 @@ import { TILE, Tile } from '../core/map/roomGen';
 import { RARITY_COLORS } from '../theme';
 import { keyLabel } from '../game/input/InputManager';
 import { settings } from '../game/settings';
+import { ItemCard } from '../game/ui/ItemCard';
+import type { GroundItem } from '../game/systems/GroundLoot';
 
 export class HudScene extends Phaser.Scene {
   private g!: Phaser.GameObjects.Graphics;
@@ -13,6 +15,8 @@ export class HudScene extends Phaser.Scene {
   private mini!: Phaser.GameObjects.Graphics;
   private dmgFlash = 0;
   private lastHp = -1;
+  private card: ItemCard | null = null;
+  private cardFor: GroundItem | null = null;
 
   constructor() {
     super('Hud');
@@ -179,7 +183,24 @@ export class HudScene extends Phaser.Scene {
     } else this.texts.wave.setText(room.cleared && !room.bossEnemy ? '' : '');
     this.texts.hint.setText(room.run.hudHint?.(room) ?? '');
 
+    this.updateCard(room);
     this.drawMinimap(room);
+  }
+
+  /** Carte de l'objet au sol le plus proche, comparée à l'équipement actuel. */
+  private updateCard(room: RoomScene): void {
+    const near = room.player.dead ? null : room.loot.near;
+    if (near === this.cardFor) return;
+    this.card?.destroy();
+    this.card = null;
+    this.cardFor = near;
+    if (!near) return;
+    const st = room.run.state;
+    const item = near.item;
+    const current = item.kind === 'armor' ? st?.armor ?? null : room.player.weapons[1] ? room.player.weapons[0]?.item ?? null : null;
+    const target = item.kind === 'armor' ? 'remplace l\'armure' : room.player.weapons[1] ? 'remplace l\'arme principale' : 'emplacement secondaire libre';
+    this.card = new ItemCard(this, 0, 0, item, current, 'OBJET AU SOL', `[${keyLabel('KeyF')}] Équiper (${target})`);
+    this.card.placeNear(this.scale.width / 2 + 60, this.scale.height / 2 - this.card.height_ - 30);
   }
 
   private drawMinimap(room: RoomScene): void {
@@ -249,5 +270,6 @@ export class HudScene extends Phaser.Scene {
     this.g.setVisible(v);
     this.mini.setVisible(v);
     for (const t of Object.values(this.texts)) t.setVisible(v);
+    this.card?.setVisible(v);
   }
 }

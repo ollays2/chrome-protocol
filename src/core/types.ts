@@ -37,6 +37,12 @@ export interface PlayerStats {
   lifeSteal: number;
   reloadPct: number;
   healingPct: number;
+  /** Réduction du temps de recharge des compétences (0,2 = −20 %). */
+  skillCooldownPct: number;
+  /** Bonus de durée des compétences. */
+  skillDurationPct: number;
+  /** Bonus de dégâts des alliés (drones, tourelle). */
+  allyDamagePct: number;
 }
 
 export type NumericStat = Exclude<keyof PlayerStats, 'typeDamagePct'>;

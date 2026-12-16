@@ -22,6 +22,9 @@ export const BASE_PLAYER_STATS: PlayerStats = {
   lifeSteal: 0,
   reloadPct: 0,
   healingPct: 0,
+  skillCooldownPct: 0,
+  skillDurationPct: 0,
+  allyDamagePct: 0,
 };
 
 /** Bornes de sécurité appliquées après agrégation. */
@@ -34,6 +37,7 @@ const CLAMPS: Partial<Record<keyof PlayerStats, [number, number]>> = {
   fireRatePct: [-0.8, 5],
   reloadPct: [-0.5, 0.8],
   lifeSteal: [0, 0.2],
+  skillCooldownPct: [0, 0.6],
 };
 
 export function cloneStats(s: PlayerStats): PlayerStats {

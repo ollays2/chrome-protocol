@@ -58,7 +58,7 @@ export class AllyDrone implements Updatable {
           range: 600,
           scale: 0.7,
           color: DAMAGE_COLORS[this.type],
-          hit: { baseDamage: this.damage, type: this.type, statusChance: this.statusChance, source: this.source, weapon: this.weapon },
+          hit: { baseDamage: this.damage, type: this.type, statusChance: this.statusChance, source: this.source, weapon: this.weapon, ally: true },
         });
         this.cd = 1 / this.fireRate;
       } else this.cd = 0.15;
@@ -123,7 +123,7 @@ export class Turret implements Updatable {
           speed: 850,
           range: 650,
           color: PALETTE.green,
-          hit: { baseDamage: this.damage, type: 'kinetic', statusChance: 0, source: 'turret' },
+          hit: { baseDamage: this.damage, type: 'kinetic', statusChance: 0, source: 'turret', ally: true },
         });
         w.sfx.play('shoot', { vol: 0.25, pitch: 1.6 });
       }

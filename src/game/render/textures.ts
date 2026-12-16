@@ -114,6 +114,33 @@ export function generateTextures(scene: Phaser.Scene): void {
     neonPoly(g, [{ x: 18, y: -6 }, { x: 40, y: -6 }, { x: 40, y: 6 }, { x: 18, y: 6 }], PALETTE.yellow, c, c, 2, 0.4, 2);
   });
 
+  // --- Boss
+  make(scene, 'enemy_sentinel', 128, (g, c) => {
+    neonPoly(g, regular(6, 46, 0), PALETTE.yellow, c, c, 4, 0.15, 6);
+    neonPoly(g, regular(6, 30, Math.PI / 6), PALETTE.orange, c, c, 3, 0.2, 3);
+    neonPoly(g, [{ x: 24, y: -10 }, { x: 60, y: -10 }, { x: 60, y: 10 }, { x: 24, y: 10 }], PALETTE.yellow, c, c, 2.5, 0.4, 2);
+    softDot(g, c, c, 12, PALETTE.danger);
+  });
+  make(scene, 'enemy_swarm_queen', 112, (g, c) => {
+    neonPoly(g, star(10, 44, 26, 0), 0x7dff4a, c, c, 3, 0.15, 5);
+    neonPoly(g, regular(3, 20, 0), PALETTE.green, c, c, 2.5, 0.3, 3);
+    softDot(g, c, c, 10, 0x7dff4a);
+  });
+  make(scene, 'enemy_spectre', 72, (g, c) => {
+    neonPoly(g, [{ x: 26, y: 0 }, { x: -10, y: -18 }, { x: -2, y: 0 }, { x: -10, y: 18 }], PALETTE.violet, c, c, 3, 0.2, 5);
+    neonPoly(g, [{ x: 12, y: -3 }, { x: 34, y: -1 }, { x: 12, y: 3 }], PALETTE.white, c, c, 1.5, 0.6, 2);
+  });
+  make(scene, 'enemy_helix', 144, (g, c) => {
+    neonCircle(g, c, c, 56, PALETTE.magenta, 3.5, 0.1, 6);
+    neonPoly(g, regular(3, 40, -Math.PI / 2), PALETTE.cyan, c, c, 3, 0.15, 4);
+    neonPoly(g, regular(3, 40, Math.PI / 2), PALETTE.magenta, c, c, 3, 0.15, 4);
+    softDot(g, c, c, 16, PALETTE.white);
+  });
+  make(scene, 'helix_node', 56, (g, c) => {
+    neonPoly(g, regular(4, 18, Math.PI / 4), PALETTE.cyan, c, c, 2.5, 0.25, 4);
+    softDot(g, c, c, 6, PALETTE.cyan);
+  });
+
   // --- Projectiles du joueur : un par type de dégâts
   for (const t of DAMAGE_TYPES) {
     const col = DAMAGE_COLORS[t];
@@ -141,6 +168,19 @@ export function generateTextures(scene: Phaser.Scene): void {
   });
   make(scene, 'grenade', 28, (g, c) => {
     neonCircle(g, c, c, 6, DAMAGE_COLORS.emp, 2, 0.5, 3);
+  });
+
+  // --- Objets au sol (teintés selon la rareté)
+  make(scene, 'loot_weapon', 48, (g, c) => {
+    neonPoly(g, [{ x: -14, y: -4 }, { x: 12, y: -4 }, { x: 14, y: 0 }, { x: 12, y: 4 }, { x: -4, y: 4 }, { x: -6, y: 12 }, { x: -12, y: 12 }, { x: -10, y: 4 }, { x: -14, y: 4 }], 0xffffff, c, c, 2, 0.3, 3);
+  });
+  make(scene, 'loot_armor', 48, (g, c) => {
+    neonPoly(g, [{ x: 0, y: -14 }, { x: 12, y: -8 }, { x: 10, y: 8 }, { x: 0, y: 15 }, { x: -10, y: 8 }, { x: -12, y: -8 }], 0xffffff, c, c, 2, 0.3, 3);
+  });
+  make(scene, 'loot_chest', 64, (g, c) => {
+    neonPoly(g, [{ x: -22, y: -12 }, { x: 22, y: -12 }, { x: 22, y: 14 }, { x: -22, y: 14 }], 0xffffff, c, c, 2.5, 0.25, 4);
+    neonPoly(g, [{ x: -22, y: -2 }, { x: 22, y: -2 }], 0xffffff, c, c, 1.5, 0, 2);
+    neonPoly(g, [{ x: -4, y: -6 }, { x: 4, y: -6 }, { x: 4, y: 4 }, { x: -4, y: 4 }], 0xffffff, c, c, 1.5, 0.6, 2);
   });
 
   // --- Particules et effets

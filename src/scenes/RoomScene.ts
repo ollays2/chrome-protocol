@@ -21,6 +21,10 @@ import { createSwarmGroup, onNanobotDeath, updateEnemyAi } from '../game/entitie
 import type { EnemyHit, HitSpec, Team, Updatable, World } from '../game/systems/World';
 import { session } from '../game/session';
 import { RunController } from '../game/RunController';
+import { GroundLoot } from '../game/systems/GroundLoot';
+import { registerWeaponSpecials } from '../game/weapons/specials';
+import { DAMAGE_TYPES } from '../core/types';
+import { startBoss } from '../game/bosses/bosses';
 
 export type RoomKind = 'combat' | 'elite' | 'boss' | 'test' | 'calm';
 
@@ -88,6 +92,7 @@ export class RoomScene extends Phaser.Scene implements World {
   bossScript: Updatable | null = null;
   run!: RunController;
   private ended = false;
+  loot!: GroundLoot;
 
   constructor() {
     super('Room');
@@ -154,8 +159,11 @@ export class RoomScene extends Phaser.Scene implements World {
     this.physics.add.collider(this.enemyGroup, this.arena.walls);
     this.physics.add.collider(this.enemyGroup, this.arena.covers);
     this.physics.add.collider(this.enemyGroup, this.enemyGroup);
-    this.physics.add.collider(this.projectiles, this.arena.walls, (p) => this.onProjectileWall(p as Projectile, null));
-    this.physics.add.collider(this.projectiles, this.arena.covers, (p, c) => this.onProjectileWall(p as Projectile, c as Phaser.Physics.Arcade.Image));
+    const solid = (p: unknown) => !(p as Projectile).phase;
+    this.physics.add.collider(this.projectiles, this.arena.walls, (p) => this.onProjectileWall(p as Projectile, null), solid as never);
+    this.physics.add.collider(this.projectiles, this.arena.covers, (p, c) => this.onProjectileWall(p as Projectile, c as Phaser.Physics.Arcade.Image), solid as never);
+    this.loot = new GroundLoot(this);
+    registerWeaponSpecials(this);
 
     // Caméra
     const cam = this.cameras.main;
@@ -180,7 +188,7 @@ export class RoomScene extends Phaser.Scene implements World {
     if (this.locked) sfx.play('door');
 
     this.run.onRoomStart(this);
-    if (!this.scene.isActive('Hud')) this.scene.launch('Hud');
+    this.scene.launch('Hud');
     this.scene.bringToTop('Hud');
     if (session.debug.showHitboxes) this.debugGfx = this.add.graphics().setDepth(200);
 
@@ -198,6 +206,8 @@ export class RoomScene extends Phaser.Scene implements World {
     this.player?.cleanup();
     this.bus.removeAllListeners();
     this.input.setDefaultCursor('default');
+    // Le HUD ne survit pas à la salle (relancé par la salle suivante)
+    this.scene.stop('Hud');
   }
 
   // =========================================================================
@@ -256,6 +266,8 @@ export class RoomScene extends Phaser.Scene implements World {
       if (!this.updatables[i].update(dt)) this.updatables.splice(i, 1);
     }
     this.updatePickups(dt);
+    this.loot.update(dt, this.player.x, this.player.y);
+    if (input.interactPressed && this.loot.near && !this.player.dead) this.run.pickUp(this, this.loot.near);
     this.updateTraps();
     this.updateWaves(dt);
     this.updateExit(input);
@@ -264,11 +276,27 @@ export class RoomScene extends Phaser.Scene implements World {
     if (this.debugGfx) this.drawDebug();
   }
 
+  /** Démarre le combat de boss du secteur. */
+  startBossFight(bossId: string): void {
+    startBoss(this, bossId);
+  }
+
+  /** Met la salle en pause et propose un choix d'implant ; `onDone` est appelé à la fermeture. */
+  openImplantChoice(onDone: () => void): void {
+    if (this.ended) return;
+    this.paused = true;
+    this.physics.world.isPaused = true;
+    this.scene.pause();
+    this.scene.launch('Implant', { onDone, from: 'Room' });
+    this.scene.bringToTop('Implant');
+  }
+
   private openPause(): void {
     this.paused = true;
     this.physics.world.isPaused = true;
     this.scene.pause();
     this.scene.launch('Pause');
+    this.scene.bringToTop('Pause');
   }
 
   // =========================================================================
@@ -390,11 +418,12 @@ export class RoomScene extends Phaser.Scene implements World {
     const e = this.enemyGroup.get(x, y) as Enemy;
     e.enableBody(true, x, y, true, true);
     e.setActive(true).setVisible(true);
-    e.setup(def, this.sectorDef, opts.elite ?? [], opts.boss ?? false);
+    e.setup(def, this.run.enemyScaling(this.sectorDef), opts.elite ?? [], opts.boss ?? false);
     e.noReward = opts.noReward ?? false;
     e.setData('kb', { x: 0, y: 0 });
     // Le pool peut réutiliser un ennemi mort encore présent dans la liste
     if (!this.enemies.includes(e)) this.enemies.push(e);
+    this.bus.emit('enemySpawned', e);
     this.run.onEnemySpawned(this, e);
     return e;
   }
@@ -596,7 +625,7 @@ export class RoomScene extends Phaser.Scene implements World {
     let critDamage = 1.5;
     let forceCrit = hit.forceCrit ?? false;
     if (fromPlayer) {
-      damagePct = ps.damagePct + (ps.typeDamagePct[hit.type] ?? 0) + (w?.damagePct ?? 0);
+      damagePct = ps.damagePct + (ps.typeDamagePct[hit.type] ?? 0) + (w?.damagePct ?? 0) + (hit.ally ? ps.allyDamagePct : 0);
       critChance = ps.critChance + (w?.critChance ?? 0);
       critDamage = ps.critDamage + (w?.critDamage ?? 0);
       if (w?.execute && enemy.hpRatio() < 0.3) mults.push(1 + w.execute);
@@ -609,12 +638,18 @@ export class RoomScene extends Phaser.Scene implements World {
     }
     if (enemy.damageTakenMult !== 1) mults.push(enemy.damageTakenMult);
     if (session.debug.oneShot && fromPlayer) mults.push(1000);
+    let type = hit.type;
+    if (w?.special === 'glitch_rounds' && !hit.isDot && this.rng.chance(0.15)) {
+      type = this.rng.pick(DAMAGE_TYPES);
+      mults.push(2);
+      this.fx.floatText(enemy.x, enemy.y - enemy.radius - 14, 'GLITCH', PALETTE.magenta, 11);
+    }
     if (hit.canCrit === false || hit.isDot) {
       critChance = 0;
       forceCrit = false;
     }
     const res = computeHit(
-      { baseDamage: hit.baseDamage, type: hit.type, damagePct, multipliers: mults, critChance, critDamage, critRoll: this.rng.next(), forceCrit },
+      { baseDamage: hit.baseDamage, type, damagePct, multipliers: mults, critChance, critDamage, critRoll: this.rng.next(), forceCrit },
       { resistances: enemy.resistances, armor: enemy.armor, shield: enemy.shield },
     );
     enemy.shield = Math.max(0, enemy.shield - res.shieldDamage);
@@ -625,7 +660,7 @@ export class RoomScene extends Phaser.Scene implements World {
     if (!hit.isDot && hit.source !== 'self') {
       const chance = hit.statusChance + (fromPlayer ? ps.statusChance : 0);
       if (chance > 0 && this.rng.next() < chance) {
-        const ev = applyStatus(enemy.status, hit.type, Math.max(1, res.total), {
+        const ev = applyStatus(enemy.status, type, Math.max(1, res.total), {
           isBoss: enemy.isBoss,
           isRobot: enemy.def.category === 'robot' || enemy.def.category === 'nano',
           cryoStacks: hit.cryoStacks,
@@ -652,7 +687,7 @@ export class RoomScene extends Phaser.Scene implements World {
     // Retour visuel et sonore
     if (!hit.isDot) {
       enemy.flash();
-      const col = res.isCrit ? PALETTE.yellow : DAMAGE_COLORS[hit.type];
+      const col = res.isCrit ? PALETTE.yellow : DAMAGE_COLORS[type];
       if (res.total > 0) this.fx.damageNumber(enemy.x, enemy.y - enemy.radius, res.total, col, res.isCrit, res.effectiveness === 'weak' ? '▲' : res.effectiveness === 'resist' ? '▼' : '');
       sfx.play(res.isCrit ? 'crit' : 'hit');
       if (res.isCrit) this.fx.hitStop(25);
@@ -891,7 +926,7 @@ export class RoomScene extends Phaser.Scene implements World {
     const active = this.arena.updateTraps(this.time_);
     if (active.length === 0) return;
     const p = this.player;
-    const dmg = (trapType: string) => (trapType === 'laser' ? 14 : 9) * this.sectorDef.damageMult;
+    const dmg = (trapType: string) => (trapType === 'laser' ? 14 : 9) * this.sectorDef.damageMult * this.run.alert.trapMult;
     for (const { rect, trap } of active) {
       if (!p.dead && Phaser.Geom.Rectangle.Contains(rect, p.x, p.y)) {
         const last = this.trapTick.get(p) ?? -99;
