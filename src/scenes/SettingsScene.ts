@@ -47,6 +47,7 @@ export class SettingsScene extends Phaser.Scene {
       add(button(this, cx + 150, y, value, () => {
         onClick();
         saveSettings();
+        sfx.applyVolume();
         sfx.play('ui');
         this.render();
       }, { width: 220, height: 36, size: 14 }));
@@ -55,6 +56,7 @@ export class SettingsScene extends Phaser.Scene {
     const cycle = <T>(list: T[], cur: T): T => list[(list.indexOf(cur) + 1) % list.length];
     const pct = (v: number) => `${Math.round(v * 100)} %`;
     row('Volume général', pct(settings.masterVolume), () => (settings.masterVolume = cycle([0, 0.25, 0.5, 0.7, 1], settings.masterVolume)));
+    row('Ambiance', pct(settings.musicVolume), () => (settings.musicVolume = cycle([0, 0.25, 0.5, 0.75, 1], settings.musicVolume)));
     row('Effets sonores', pct(settings.sfxVolume), () => (settings.sfxVolume = cycle([0, 0.4, 0.6, 0.8, 1], settings.sfxVolume)));
     row('Tremblement de l\'écran', pct(settings.screenShake), () => (settings.screenShake = cycle([0, 0.5, 1], settings.screenShake)));
     row('Effets réduits', settings.reducedEffects ? 'OUI' : 'NON', () => (settings.reducedEffects = !settings.reducedEffects));

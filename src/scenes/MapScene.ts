@@ -68,6 +68,7 @@ export class MapScene extends Phaser.Scene {
     this.input.setDefaultCursor('default');
     this.cameras.main.fadeIn(250, 0, 0, 0);
     animatedBackdrop(this, sec.color, sec.accent);
+    sfx.ambience(st.sector);
     title(this, 380, 46, `SECTEUR ${st.sector} · ${sec.name.toUpperCase()}`, 28, sec.color);
     label(this, 380, 80, sec.subtitle, 13, PALETTE.grey, [0.5, 0.5]);
 

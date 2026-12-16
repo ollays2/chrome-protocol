@@ -52,6 +52,76 @@ class SfxEngine {
 
   applyVolume(): void {
     if (this.master) this.master.gain.value = settings.masterVolume * settings.sfxVolume * 0.5;
+    if (this.ambGain && this.ctx) this.ambGain.gain.setTargetAtTime(this.ambLevel(), this.ctx.currentTime, 0.3);
+  }
+
+  // --- Ambiance de secteur : nappe synthétique (2 oscillateurs désaccordés + filtre lent) ---
+  private ambGain: GainNode | null = null;
+  private ambNodes: AudioScheduledSourceNode[] = [];
+  private ambKey = '';
+
+  private ambLevel(): number {
+    return settings.masterVolume * settings.musicVolume * 0.09;
+  }
+
+  /** Démarre (ou change) l'ambiance : 0 = clinique, 1..4 = secteurs. */
+  ambience(sector: number): void {
+    if (!this.ctx) return;
+    const key = String(sector);
+    if (key === this.ambKey) return;
+    this.stopAmbience();
+    this.ambKey = key;
+    const ctx = this.ctx;
+    // Fondamentales et couleurs : bas-fonds sombres, labos froids, usine industrielle, HELIX dissonant
+    const presets: Record<number, { f: number[]; wave: OscillatorType; cutoff: number; lfo: number }> = {
+      0: { f: [110, 164.8], wave: 'sine', cutoff: 900, lfo: 0.05 },
+      1: { f: [55, 82.4, 110.5], wave: 'sawtooth', cutoff: 420, lfo: 0.08 },
+      2: { f: [73.4, 110, 146.8], wave: 'triangle', cutoff: 1200, lfo: 0.15 },
+      3: { f: [49, 51.9, 98], wave: 'square', cutoff: 300, lfo: 0.4 },
+      4: { f: [61.7, 65.4, 92.5, 130.8], wave: 'sawtooth', cutoff: 650, lfo: 0.22 },
+    };
+    const pr = presets[sector] ?? presets[0];
+    const out = ctx.createGain();
+    out.gain.value = 0.0001;
+    out.gain.setTargetAtTime(this.ambLevel(), ctx.currentTime, 1.5);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = pr.cutoff;
+    filter.Q.value = 4;
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = pr.lfo;
+    lfoGain.gain.value = pr.cutoff * 0.5;
+    lfo.connect(lfoGain).connect(filter.frequency);
+    for (const f of pr.f) {
+      const o = ctx.createOscillator();
+      o.type = pr.wave;
+      o.frequency.value = f;
+      o.detune.value = (Math.random() - 0.5) * 14;
+      const g = ctx.createGain();
+      g.gain.value = 0.25;
+      o.connect(g).connect(filter);
+      o.start();
+      this.ambNodes.push(o);
+    }
+    filter.connect(out).connect(ctx.destination);
+    lfo.start();
+    this.ambNodes.push(lfo);
+    this.ambGain = out;
+  }
+
+  stopAmbience(): void {
+    if (!this.ctx || !this.ambGain) return;
+    const g = this.ambGain;
+    const nodes = this.ambNodes;
+    g.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.4);
+    setTimeout(() => {
+      for (const n of nodes) n.stop();
+      g.disconnect();
+    }, 2000);
+    this.ambGain = null;
+    this.ambNodes = [];
+    this.ambKey = '';
   }
 
   private tone(o: ToneOpts): void {

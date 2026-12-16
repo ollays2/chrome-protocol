@@ -9,7 +9,8 @@ import type { DamageType } from '../core/types';
 import { getEnemy } from '../data/enemies';
 import { getSector, type SectorDef } from '../data/sectors';
 import { ELITE_CORES } from '../data/eliteModifiers';
-import { DAMAGE_COLORS, PALETTE } from '../theme';
+import { DAMAGE_COLORS, FONT, PALETTE, css } from '../theme';
+import { settings } from '../game/settings';
 import { Arena } from '../game/systems/Arena';
 import { Fx } from '../game/fx/Fx';
 import { sfx } from '../game/audio/Sfx';
@@ -25,6 +26,7 @@ import { GroundLoot } from '../game/systems/GroundLoot';
 import { registerWeaponSpecials } from '../game/weapons/specials';
 import { DAMAGE_TYPES } from '../core/types';
 import { startBoss } from '../game/bosses/bosses';
+import { Ambience } from '../game/fx/Ambience';
 
 export type RoomKind = 'combat' | 'elite' | 'boss' | 'test' | 'calm';
 
@@ -93,6 +95,7 @@ export class RoomScene extends Phaser.Scene implements World {
   run!: RunController;
   private ended = false;
   loot!: GroundLoot;
+  private ambience!: Ambience;
 
   constructor() {
     super('Room');
@@ -164,6 +167,8 @@ export class RoomScene extends Phaser.Scene implements World {
     this.physics.add.collider(this.projectiles, this.arena.covers, (p, c) => this.onProjectileWall(p as Projectile, c as Phaser.Physics.Arcade.Image), solid as never);
     this.loot = new GroundLoot(this);
     registerWeaponSpecials(this);
+    this.ambience = new Ambience(this, d.sector, this.sectorDef.color, this.sectorDef.accent);
+    sfx.ambience(d.sector);
 
     // Caméra
     const cam = this.cameras.main;
@@ -235,6 +240,7 @@ export class RoomScene extends Phaser.Scene implements World {
     this.physics.world.isPaused = false;
 
     this.time_ += dt;
+    this.ambience.update(dt);
     if (this.run.state) this.run.state.stats.time += dt;
     this.telegraph.clear();
 
@@ -822,11 +828,12 @@ export class RoomScene extends Phaser.Scene implements World {
     const amount = hit.damage * this.incomingMult;
     const hadShield = p.shield > 0;
     const res = computePlayerDamageTaken(amount, p.stats.armor, p.shield);
+    const hpBefore = p.hp;
     p.shield -= res.shieldDamage;
     p.hp -= res.hpDamage;
     p.lastHitAt = this.time_;
     p.invuln = 0.35;
-    if (this.run.state) this.run.state.stats.damageTaken += res.shieldDamage + res.hpDamage;
+    if (this.run.state) this.run.state.stats.damageTaken += res.shieldDamage + Math.min(res.hpDamage, Math.max(0, hpBefore));
     if (hadShield && p.shield <= 0) {
       sfx.play('shieldBreak');
       this.fx.ring(p.x, p.y, 50, PALETTE.shield, 250);
@@ -871,8 +878,46 @@ export class RoomScene extends Phaser.Scene implements World {
     this.fx.shake(14, 500);
     this.tweens.add({ targets: p, alpha: 0, scale: 2, duration: 600 });
     this.cameras.main.zoomTo(1.3, 900);
+    this.deathGlitch();
     if (this.run.state) this.run.state.stats.deathCause = cause;
-    this.time.delayedCall(1300, () => this.run.onPlayerDeath(this, cause));
+    this.time.delayedCall(1700, () => this.run.onPlayerDeath(this, cause));
+  }
+
+  /** Glitch de mort : tranches d'écran décalées en cyan/magenta (transfert de conscience). */
+  private deathGlitch(): void {
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const g = this.add.graphics().setScrollFactor(0).setDepth(400);
+    if (settings.reducedEffects) {
+      g.fillStyle(0x000000, 0.6);
+      g.fillRect(0, 0, W, H);
+      return;
+    }
+    const label = this.add
+      .text(W / 2, H / 2, 'TRANSFERT DE CONSCIENCE', { fontFamily: FONT, fontSize: '28px', color: css(PALETTE.cyan), stroke: '#05060d', strokeThickness: 5 })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(401)
+      .setAlpha(0);
+    let n = 0;
+    this.time.addEvent({
+      delay: 60,
+      repeat: 20,
+      callback: () => {
+        n++;
+        g.clear();
+        g.fillStyle(0x000000, Math.min(0.75, n * 0.04));
+        g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 6 + n; i++) {
+          const y = Math.random() * H;
+          const h = 2 + Math.random() * 18;
+          g.fillStyle(Math.random() < 0.5 ? PALETTE.cyan : PALETTE.magenta, 0.15 + Math.random() * 0.25);
+          g.fillRect((Math.random() - 0.5) * 80, y, W, h);
+        }
+        label.setAlpha(n > 6 ? 1 : 0).setX(W / 2 + (Math.random() - 0.5) * 14);
+        label.setColor(css(Math.random() < 0.3 ? PALETTE.magenta : PALETTE.cyan));
+      },
+    });
   }
 
   explode(x: number, y: number, radius: number, team: Team, hit: HitSpec | EnemyHit, color: number): void {

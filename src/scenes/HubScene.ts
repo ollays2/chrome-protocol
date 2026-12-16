@@ -66,6 +66,7 @@ export class HubScene extends Phaser.Scene {
     this.input.setDefaultCursor('default');
     animatedBackdrop(this, PALETTE.cyan, PALETTE.violet);
     this.cameras.main.fadeIn(300, 0, 0, 0);
+    sfx.ambience(0);
     this.quip = VASQUEZ[Math.floor(Math.random() * VASQUEZ.length)];
     this.render();
     if (!run.meta.introSeen) this.showIntro();
